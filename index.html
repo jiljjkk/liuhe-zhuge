@@ -20,7 +20,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
 <nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
-<section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
+<section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 <section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：以最新一期六个正码为参照，统计2026年历史正码两两同期开出次数、与最新六个正码的历史共现关联，以及最近30期的共现次数，计算历史关联评分并列出前10组。只计算六个正码，不计特码。</p><button class="action primary" id="makepairs">重新计算10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">评分是历史描述性关联指数，不是中奖概率或预测准确率。计算权重：全年两两共现次数50%、与最新六个正码的共现关联30%、最近30期两两共现次数20%。历史关联不能证明未来优势；公平随机开奖下每组有效号码组合机会相同，不构成投注建议。</p><p class="muted" id="paircoverage"></p></div></section>
 
@@ -82,7 +82,9 @@ function makePairs(){
  rows.forEach(x=>x.score=100*(.5*x.pair/maxPair+.3*x.anchorLink/maxLink+.2*x.recentPair/maxRecent));
  rows.sort((x,y)=>y.score-x.score||y.pair-x.pair||x.a-y.a||x.b-y.b);
  const top=rows.slice(0,10);
- $("pairresults").innerHTML='<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
+ const pairHtml='<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
+ $("pairresults").innerHTML=pairHtml;
+ $("pairresultsHome").innerHTML=pairHtml;'<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
  const dates=sample.map(d=>d.date).sort();
  $("paircoverage").textContent='统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期；评分为样本内排序指标，未经独立样本验证，不可解释为命中率。';
 }
