@@ -1,0 +1,33 @@
+name: Sync Macau draw results
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-macau-draws
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Sync latest public draw history
+        run: python scripts/sync_draws.py
+      - name: Commit updated dataset
+        run: |
+          if git diff --quiet -- draws.json; then
+            echo "No new draw data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add draws.json
+          git commit -m "Sync latest Macau draw results"
+          git push
