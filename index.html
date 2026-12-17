@@ -22,7 +22,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><button class="action primary" id="makepairsHome">重新计算10组</button><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：以最新一期六个正码为参照，统计2026年历史正码两两同期开出次数、与最新六个正码的历史共现关联，以及最近30期的共现次数，计算历史关联评分并列出前10组。只计算六个正码，不计特码。</p><button class="action primary" id="makepairs">重新计算10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">评分是历史描述性关联指数，不是中奖概率或预测准确率。计算权重：全年两两共现次数50%、与最新六个正码的共现关联30%、最近30期两两共现次数20%。历史关联不能证明未来优势；公平随机开奖下每组有效号码组合机会相同，不构成投注建议。</p><p class="muted" id="paircoverage"></p></div><div class="panel"><h2>下期参考二中二列表 · 10组</h2><p class="muted">按上方历史关联评分由高到低排列，供查看历史统计；不是开奖结果预测，也不代表命中概率。</p><div id="nextpairresults"></div></div></section>
+<section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：以最新一期六个正码为参照，统计2026年历史正码两两同期开出次数、与最新六个正码的历史共现关联，以及最近30期的共现次数，计算历史关联评分并列出前10组。只计算六个正码，不计特码。</p><button class="action primary" id="makepairs">重新计算10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">评分是历史描述性关联指数，不是中奖概率或预测准确率。计算权重：全年两两共现次数50%、与最新六个正码的共现关联30%、最近30期两两共现次数20%。历史关联不能证明未来优势；公平随机开奖下每组有效号码组合机会相同，不构成投注建议。</p><p class="muted" id="paircoverage"></p></div><div class="panel"><h2>下期参考二中二列表 · 10组</h2><p class="muted">以最新一期六个正码为参照，逐组分析全年共现、近60/30期搭配、号码频次、遗漏间隔及与当期正码的历史关联。仅为历史描述，不代表预测优势。</p><div id="nextpairresults"></div></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
@@ -57,37 +57,39 @@ $("zodiacstats").innerHTML='<table><thead><tr><th>生肖</th><th>正码次数</t
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
 function makePairs(){
  const sample=draws.filter(d=>d.date>="2026-01-01"&&d.date<="2026-12-17"&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).sort((a,b)=>b.date.localeCompare(a.date));
- if(!sample.length){$("pairresults").textContent="没有可用的2026年六正码数据。";$("paircoverage").textContent="请先导入有效开奖记录。";return;}
+ if(!sample.length){$("pairresults").textContent="没有可用的2026年六正码数据。";$("paircoverage").textContent="请先导入有效开奖记录。";$("nextpairresults").textContent="暂无可分析数据。";return;}
  const latest=sample[0],anchors=latest.main;
- const all=new Map(),recent=new Map(),co=new Map();
+ const all=new Map(),r30=new Map(),r60=new Map(),freq=Array(50).fill(0),omission=Array(50).fill(sample.length);
  const key=(a,b)=>Math.min(a,b)+"-"+Math.max(a,b);
  sample.forEach((d,i)=>{
-  const ns=[...d.main].sort((a,b)=>a-b);
-  for(let x=0;x<ns.length;x++)for(let y=x+1;y<ns.length;y++){
-   const k=key(ns[x],ns[y]);all.set(k,(all.get(k)||0)+1);
-   if(i<30)recent.set(k,(recent.get(k)||0)+1);
+  d.main.forEach(n=>{freq[n]++;if(omission[n]===sample.length)omission[n]=i;});
+  for(let x=0;x<6;x++)for(let y=x+1;y<6;y++){
+   const k=key(d.main[x],d.main[y]);all.set(k,(all.get(k)||0)+1);
+   if(i<30)r30.set(k,(r30.get(k)||0)+1);
+   if(i<60)r60.set(k,(r60.get(k)||0)+1);
   }
  });
- const linkFor=(n)=>anchors.filter(a=>a!==n).reduce((sum,a)=>sum+(all.get(key(n,a))||0),0);
+ const anchorLink=(n)=>anchors.filter(x=>x!==n).reduce((v,x)=>v+(all.get(key(n,x))||0),0);
  const rows=[];
  for(let a=1;a<=49;a++)for(let b=a+1;b<=49;b++){
-  const pair=all.get(key(a,b))||0;
-  const anchorLink=linkFor(a)+linkFor(b);
-  const recentPair=recent.get(key(a,b))||0;
-  rows.push({a,b,pair,anchorLink,recentPair});
+  rows.push({a,b,pair:all.get(key(a,b))||0,link:anchorLink(a)+anchorLink(b),p30:r30.get(key(a,b))||0,p60:r60.get(key(a,b))||0});
  }
- const maxPair=Math.max(1,...rows.map(x=>x.pair));
- const maxLink=Math.max(1,...rows.map(x=>x.anchorLink));
- const maxRecent=Math.max(1,...rows.map(x=>x.recentPair));
- rows.forEach(x=>x.score=100*(.5*x.pair/maxPair+.3*x.anchorLink/maxLink+.2*x.recentPair/maxRecent));
+ const maxima={pair:Math.max(1,...rows.map(x=>x.pair)),link:Math.max(1,...rows.map(x=>x.link)),p30:Math.max(1,...rows.map(x=>x.p30)),p60:Math.max(1,...rows.map(x=>x.p60))};
+ rows.forEach(x=>x.score=100*(.4*x.pair/maxima.pair+.3*x.link/maxima.link+.1*x.p30/maxima.p30+.2*x.p60/maxima.p60));
  rows.sort((x,y)=>y.score-x.score||y.pair-x.pair||x.a-y.a||x.b-y.b);
- const top=rows.slice(0,10);
- const pairHtml='<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
- $("pairresults").innerHTML=pairHtml;
- $("pairresultsHome").innerHTML=pairHtml;
- $("nextpairresults").innerHTML='<ol>'+top.map(p=>'<li><b>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</b>　历史评分 '+p.score.toFixed(1)+'　（全年同期开出 '+p.pair+' 期）</li>').join('')+'</ol>';'<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
+ const top=rows.slice(0,10),fmt=n=>String(n).padStart(2,"0");
+ const header='<p class="muted">参照最新一期：'+latest.date+'（第'+latest.issue+'期）<br>六个正码：'+anchors.map(fmt).join("、")+'</p>';
+ const table='<table><thead><tr><th>序号</th><th>号码组合</th><th>关联指数</th><th>全年同期开出</th><th>近60期</th><th>近30期</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+fmt(p.a)+' + '+fmt(p.b)+'</b></td><td>'+p.score.toFixed(1)+'</td><td>'+p.pair+'期</td><td>'+p.p60+'期</td><td>'+p.p30+'期</td></tr>').join("")+'</tbody></table>';
+ $("pairresults").innerHTML=header+table;
+ $("pairresultsHome").innerHTML=header+table;
+ const details=top.map((p,i)=>{
+  const linkA=anchors.filter(n=>n!==p.a).map(n=>fmt(n)+":"+((all.get(key(p.a,n))||0))+"期").join("、");
+  const linkB=anchors.filter(n=>n!==p.b).map(n=>fmt(n)+":"+((all.get(key(p.b,n))||0))+"期").join("、");
+  return '<li><b>'+fmt(p.a)+' + '+fmt(p.b)+'</b>　指数 '+p.score.toFixed(1)+'<br><span class="muted">全年两号同期开出 '+p.pair+' 期；近60期 '+p.p60+' 期；近30期 '+p.p30+' 期。<br>'+fmt(p.a)+'全年出现 '+freq[p.a]+' 次、距最新一期 '+omission[p.a]+' 期未见；'+fmt(p.b)+'全年出现 '+freq[p.b]+' 次、距最新一期 '+omission[p.b]+' 期未见。<br>与当期六正码的历史共现：'+fmt(p.a)+' → '+linkA+'；'+fmt(p.b)+' → '+linkB+'。</span></li>';
+ }).join("");
+ $("nextpairresults").innerHTML=header+'<p class="muted">历史关联指数权重：全年两号共现40%、与当期六正码的历史共现30%、近60期共现20%、近30期共现10%。以下逐组列出依据。</p><ol>'+details+'</ol><p class="notice">以上为历史描述性分析，不是下期预测或中奖概率。各组在公平随机开奖下没有可证明的优势；近期频次、遗漏和历史共现均不能改变下一期开奖概率。</p>';
  const dates=sample.map(d=>d.date).sort();
- $("paircoverage").textContent='统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期；评分为样本内排序指标，未经独立样本验证，不可解释为命中率。';
+ $("paircoverage").textContent='统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期有效六正码样本；最新载入期为 '+latest.issue+'。关联指数仅用于样本内比较，未经独立样本验证。';
 }
 $("makepairs").addEventListener("click",makePairs);
  $("makepairsHome").addEventListener("click",makePairs);
