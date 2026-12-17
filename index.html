@@ -91,9 +91,22 @@ function makePairs(){
  const dates=sample.map(d=>d.date).sort();
  $("paircoverage").textContent='统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期有效六正码样本；最新载入期为 '+latest.issue+'。关联指数仅用于样本内比较，未经独立样本验证。';
 }
-$("makepairs").addEventListener("click",makePairs);
- $("makepairsHome").addEventListener("click",makePairs);
-makePairs();
+function runPairs(){
+ try{
+  makePairs();
+  const stamp=new Date().toLocaleTimeString();
+  $("pairstatus").textContent="计算完成 · "+stamp;
+  $("pairstatusHome").textContent="计算完成 · "+stamp;
+ }catch(err){
+  const msg="计算出错："+(err&&err.message?err.message:String(err));
+  $("pairstatus").textContent=msg;
+  $("pairstatusHome").textContent=msg;
+  console.error(err);
+ }
+}
+$("makepairs").addEventListener("click",runPairs);
+$("makepairsHome").addEventListener("click",runPairs);
+runPairs();
 
 const ZODIAC_2025=["蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊","马"];
 const ZODIAC_2026=["马","蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊"];
