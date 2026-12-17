@@ -18,11 +18,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="stats">统计分析</button><button data-tab="special">特码分析</button><button data-tab="zodiac">生肖分析</button><button data-tab="ailab">AI算力实验室</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="special">特码分析</button><button data-tab="zodiac">生肖分析</button><button data-tab="ailab">AI算力实验室</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="stats" class="hidden"><div class="panel"><h2>正码频次（1–49）</h2><div id="mainstats"></div></div></section>
+
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 <section id="special" class="hidden"><div class="panel"><h2>特码分析（1–49）</h2><div id="specialsummary" class="grid"></div><h2 style="margin-top:16px">特码冷热分布</h2><div id="specialhot"></div><h2 style="margin-top:16px">特码遗漏期数</h2><div id="specialomission"></div><h2 style="margin-top:16px">正码与特码对比</h2><div id="specialcompare"></div><h2 style="margin-top:16px">特码出现次数明细</h2><div id="specialstats"></div></div></section>
 <section id="ailab" class="hidden"><div class="panel"><h2>下期特码预测 · 实验版</h2><p class="muted">根据当前载入的历史开奖样本，对01–49号进行实验性排序。随机开奖无法被可靠预测，以下候选不代表中奖概率更高，也不保证命中。</p><div id="ailabsummary" class="grid"></div><h2 style="margin-top:16px">下一期候选号码（前五名）</h2><div id="ailabpicks" class="notice"></div><p class="muted">这是模型按历史频次排出的5个候选号码，仅供统计实验观察，不是确定的中奖号码。</p><h2 style="margin-top:16px">全部号码评分排名</h2><div id="ailabrank"></div><p class="muted">评分规则：近30期频率占60%，近90期频率占40%。分数仅用于排序，不是中奖概率。</p><h2 style="margin-top:16px">历史滚动回测</h2><div id="ailabtest"></div><p class="muted">每次只使用目标期之前的90期数据，取评分前5名，与公平随机选5个号码的理论命中基准5/49（约10.20%）比较。历史回测不代表未来表现。</p></div></section>
@@ -42,7 +42,7 @@ $("latest").innerHTML=latest?`<div class="recordhead"><span>第 ${latest.issue} 
 $("topmain").innerHTML=mc.map((v,n)=>({n,v})).filter(x=>x.n).sort((a,b)=>b.v-a.v||a.n-b.n).slice(0,5).map(x=>`${ball(x.n)} <b>${x.v}次</b>`).join("　");
 $("recordlist").innerHTML=draws.slice(0,100).map(d=>`<div class="record"><div class="recordhead"><span>第 ${d.issue} 期</span><span>${d.date}</span></div>${d.main.map(n=>ball(n)).join("")}${ball(d.special,true)}</div>`).join("")+(draws.length>100?`<p class="muted">目前展示最近100期，共${draws.length}期。</p>`:"");
 function table(c){return `<table><thead><tr><th>号码</th><th>出现次数</th></tr></thead><tbody>${c.slice(1).map((v,i)=>`<tr><td>${String(i+1).padStart(2,"0")}</td><td>${v}</td></tr>`).join("")}</tbody></table>`}
-$("mainstats").innerHTML=table(mc);$("specialstats").innerHTML=table(sc);
+$("specialstats").innerHTML=table(sc);
 const zodiacNames=["鼠","牛","虎","兔","龙","蛇","马","羊","猴","鸡","狗","猪"];
 const zodiacTotals=Object.fromEntries(zodiacNames.map(z=>[z,{main:0,special:0}]));
 draws.forEach(d=>{d.main.forEach(n=>zodiacTotals[zodiacForNumber(n,d.date)].main++);zodiacTotals[zodiacForNumber(d.special,d.date)].special++;});
