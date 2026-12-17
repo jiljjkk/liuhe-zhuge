@@ -18,14 +18,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="ailab">AI算力实验室</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
-<section id="ailab" class="hidden"><div class="panel"><h2>下期特码预测 · 实验版</h2><p class="muted">根据当前载入的历史开奖样本，对01–49号进行实验性排序。随机开奖无法被可靠预测，以下候选不代表中奖概率更高，也不保证命中。</p><div id="ailabsummary" class="grid"></div><h2 style="margin-top:16px">下一期候选号码（前五名）</h2><div id="ailabpicks" class="notice"></div><p class="muted">这是模型按历史频次排出的5个候选号码，仅供统计实验观察，不是确定的中奖号码。</p><h2 style="margin-top:16px">全部号码评分排名</h2><div id="ailabrank"></div><p class="muted">评分规则：近30期频率占60%，近90期频率占40%。分数仅用于排序，不是中奖概率。</p><h2 style="margin-top:16px">历史滚动回测</h2><div id="ailabtest"></div><p class="muted">每次只使用目标期之前的90期数据，取评分前5名，与公平随机选5个号码的理论命中基准5/49（约10.20%）比较。历史回测不代表未来表现。</p></div></section>
+
 
 <section id="import" class="hidden"><div class="panel"><h2>导入开奖数据</h2><p class="muted">可导入同格式 CSV。网页内置当前整理的历史样本；导入新文件会替换样本，并保存在本机浏览器。</p><input id="csvfile" type="file" accept=".csv,text/csv"><div class="toolbar"><button class="action primary" id="importbtn">选择并导入 CSV</button><button class="action" id="resetbtn">恢复内置数据</button></div><p id="importmsg" class="muted"></p></div></section>
 <section id="about" class="hidden"><div class="panel"><h2>使用说明</h2><p>本工具提供历史数据整理、描述统计及实验性号码候选排序，不构成可靠开奖结果预测或投注建议。历史频率不代表下一期概率。</p><div class="notice">当前内置数据来自用户提供的整理文件，记录未经独立官方核验。请以权威开奖来源为准。</div></div></section>
@@ -50,14 +50,7 @@ const zodiacRankMain=zodiacNames.map(z=>({z,count:zodiacTotals[z].main})).sort((
 const zodiacRankSpecial=zodiacNames.map(z=>({z,count:zodiacTotals[z].special})).sort((a,b)=>b.count-a.count||a.z.localeCompare(b.z,"zh"));
 const rankRows=(arr)=>arr.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+x.z+'</td><td>'+x.count+'次</td></tr>').join('');
 $("zodiacstats").innerHTML='<table><thead><tr><th>生肖</th><th>正码次数</th><th>特码次数</th><th>合计</th></tr></thead><tbody>'+zodiacNames.map(z=>'<tr><td>'+z+'</td><td>'+zodiacTotals[z].main+'</td><td>'+zodiacTotals[z].special+'</td><td>'+(zodiacTotals[z].main+zodiacTotals[z].special)+'</td></tr>').join('')+'</tbody></table><p class="muted">样本期数：'+draws.length+'期；每期6个正码、1个特码。</p><h3>正码生肖排行 · 前五</h3><table><thead><tr><th>排名</th><th>生肖</th><th>次数</th></tr></thead><tbody>'+rankRows(zodiacRankMain.slice(0,5))+'</tbody></table><h3>正码生肖排行 · 后五</h3><table><thead><tr><th>排名</th><th>生肖</th><th>次数</th></tr></thead><tbody>'+rankRows(zodiacRankMain.slice(-5).reverse())+'</tbody></table><h3>特码生肖排行 · 前五</h3><table><thead><tr><th>排名</th><th>生肖</th><th>次数</th></tr></thead><tbody>'+rankRows(zodiacRankSpecial.slice(0,5))+'</tbody></table><h3>特码生肖排行 · 后五</h3><table><thead><tr><th>排名</th><th>生肖</th><th>次数</th></tr></thead><tbody>'+rankRows(zodiacRankSpecial.slice(-5).reverse())+'</tbody></table><p class="muted">冷热排行仅按已载入历史次数排序，不代表下一期出现概率。</p>';
-const scoreForHistory=(history)=>Array.from({length:49},(_,i)=>{const n=i+1,h30=history.slice(0,30),h90=history.slice(0,90),a=h30.filter(d=>d.special===n).length,b=h90.filter(d=>d.special===n).length;return{n,score:(a/Math.max(1,h30.length))*60+(b/Math.max(1,h90.length))*40,c30:a,c90:b};}).sort((a,b)=>b.score-a.score||a.n-b.n);
-const currentRank=scoreForHistory(draws.slice(0,90));
-$("ailabrank").innerHTML='<table><thead><tr><th>排名</th><th>号码</th><th>实验评分</th><th>近30期</th><th>近90期</th></tr></thead><tbody>'+currentRank.slice(0,10).map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(x.n).padStart(2,'0')+'</td><td>'+x.score.toFixed(2)+'</td><td>'+x.c30+'次</td><td>'+x.c90+'次</td></tr>').join('')+'</tbody></table>';
-let trials=0,hits=0;
-for(let i=draws.length-91;i>=0;i--){const history=draws.slice(i+1,i+91);if(history.length<90)continue;const ranking=scoreForHistory(history);if(ranking.slice(0,5).some(x=>x.n===draws[i].special))hits++;trials++;}
-const hitRate=trials?hits/trials*100:0;
-$("ailabsummary").innerHTML='<div class="metric"><small>当前评分样本</small><strong>'+Math.min(90,draws.length)+'期</strong></div><div class="metric"><small>回测次数</small><strong>'+trials+'期</strong></div><div class="metric"><small>前五名命中</small><strong>'+hits+'次</strong></div><div class="metric"><small>历史命中率</small><strong>'+hitRate.toFixed(2)+'%</strong></div>';
-$("ailabtest").innerHTML='<p>滚动回测中，前5名包含当期特码：<b>'+hits+' / '+trials+'</b>（'+hitRate.toFixed(2)+'%）。</p><p>公平随机选5个号码的理论基准：<b>10.20%</b>。</p><p class="muted">'+(trials<30?'可用回测期数较少，暂不适合评价方法表现。':hitRate>100*5/49?'本段历史回测高于随机理论基准，但可能来自随机波动，不能推断未来优势。':hitRate<100*5/49?'本段历史回测低于随机理论基准，未显示优于随机选择。':'本段历史回测接近随机理论基准，未显示明确差异。')+'</p>';
+
 
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
