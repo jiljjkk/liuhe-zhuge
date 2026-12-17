@@ -18,10 +18,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
+<section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：一组两个号码必须同时出现在同一期六个正码中才算同期开出；不计特码。以下每次随机生成10组，旁边显示它们在已载入2026年历史样本中的同期开出次数。</p><button class="action primary" id="makepairs">随机生成10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">重要：历史同期开出次数只是描述过去，不代表未来概率。每组号码在公平随机开奖下机会相同；历史数据无法保证80%准确率，本页不提供中奖预测或投注建议。</p><p class="muted" id="paircoverage"></p></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
@@ -54,6 +55,19 @@ $("zodiacstats").innerHTML='<table><thead><tr><th>生肖</th><th>正码次数</t
 
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
+function makePairs(){
+ const sample=draws.filter(d=>d.date>="2026-01-01"&&d.date<="2026-12-17"&&Array.isArray(d.main)&&d.main.length===6);
+ const freq=new Map();
+ sample.forEach(d=>{const ns=[...d.main].sort((a,b)=>a-b);for(let i=0;i<ns.length;i++)for(let j=i+1;j<ns.length;j++){const k=ns[i]+"-"+ns[j];freq.set(k,(freq.get(k)||0)+1)}});
+ const chosen=new Set(),out=[];
+ while(out.length<10){const a=1+Math.floor(Math.random()*49);let b=1+Math.floor(Math.random()*48);if(b>=a)b++;const x=Math.min(a,b),y=Math.max(a,b),k=x+"-"+y;if(chosen.has(k))continue;chosen.add(k);out.push({x,y,count:freq.get(k)||0});}
+ $("pairresults").innerHTML='<table><thead><tr><th>组别</th><th>两个正码</th><th>2026年同期开出</th></tr></thead><tbody>'+out.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.x).padStart(2,"0")+' + '+String(p.y).padStart(2,"0")+'</td><td>'+p.count+'期</td></tr>').join('')+'</tbody></table>';
+ const dates=sample.map(d=>d.date).sort();
+ $("paircoverage").textContent=sample.length?'统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期已载入记录。':'当前没有可用的2026年六正码记录，请先导入数据。';
+}
+$("makepairs").addEventListener("click",makePairs);
+makePairs();
+
 const ZODIAC_2025=["蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊","马"];
 const ZODIAC_2026=["马","蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊"];
 function zodiacForNumber(n,date){const yearMap=(date>="2026-02-17")?ZODIAC_2026:ZODIAC_2025;return yearMap[(n-1)%12];}
