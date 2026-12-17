@@ -22,7 +22,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：一组两个号码必须同时出现在同一期六个正码中才算同期开出；不计特码。以下每次随机生成10组，旁边显示它们在已载入2026年历史样本中的同期开出次数。</p><button class="action primary" id="makepairs">随机生成10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">重要：历史同期开出次数只是描述过去，不代表未来概率。每组号码在公平随机开奖下机会相同；历史数据无法保证80%准确率，本页不提供中奖预测或投注建议。</p><p class="muted" id="paircoverage"></p></div></section>
+<section id="pairs" class="hidden"><div class="panel"><h2>2026年正码二中二组合</h2><p class="muted">规则：以最新一期六个正码为参照，统计2026年历史正码两两同期开出次数、与最新六个正码的历史共现关联，以及最近30期的共现次数，计算历史关联评分并列出前10组。只计算六个正码，不计特码。</p><button class="action primary" id="makepairs">重新计算10组</button><div id="pairresults" style="margin-top:14px"></div><p class="notice">评分是历史描述性关联指数，不是中奖概率或预测准确率。计算权重：全年两两共现次数50%、与最新六个正码的共现关联30%、最近30期两两共现次数20%。历史关联不能证明未来优势；公平随机开奖下每组有效号码组合机会相同，不构成投注建议。</p><p class="muted" id="paircoverage"></p></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
@@ -56,14 +56,35 @@ $("zodiacstats").innerHTML='<table><thead><tr><th>生肖</th><th>正码次数</t
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
 function makePairs(){
- const sample=draws.filter(d=>d.date>="2026-01-01"&&d.date<="2026-12-17"&&Array.isArray(d.main)&&d.main.length===6);
- const freq=new Map();
- sample.forEach(d=>{const ns=[...d.main].sort((a,b)=>a-b);for(let i=0;i<ns.length;i++)for(let j=i+1;j<ns.length;j++){const k=ns[i]+"-"+ns[j];freq.set(k,(freq.get(k)||0)+1)}});
- const chosen=new Set(),out=[];
- while(out.length<10){const a=1+Math.floor(Math.random()*49);let b=1+Math.floor(Math.random()*48);if(b>=a)b++;const x=Math.min(a,b),y=Math.max(a,b),k=x+"-"+y;if(chosen.has(k))continue;chosen.add(k);out.push({x,y,count:freq.get(k)||0});}
- $("pairresults").innerHTML='<table><thead><tr><th>组别</th><th>两个正码</th><th>2026年同期开出</th></tr></thead><tbody>'+out.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.x).padStart(2,"0")+' + '+String(p.y).padStart(2,"0")+'</td><td>'+p.count+'期</td></tr>').join('')+'</tbody></table>';
+ const sample=draws.filter(d=>d.date>="2026-01-01"&&d.date<="2026-12-17"&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).sort((a,b)=>b.date.localeCompare(a.date));
+ if(!sample.length){$("pairresults").textContent="没有可用的2026年六正码数据。";$("paircoverage").textContent="请先导入有效开奖记录。";return;}
+ const latest=sample[0],anchors=latest.main;
+ const all=new Map(),recent=new Map(),co=new Map();
+ const key=(a,b)=>Math.min(a,b)+"-"+Math.max(a,b);
+ sample.forEach((d,i)=>{
+  const ns=[...d.main].sort((a,b)=>a-b);
+  for(let x=0;x<ns.length;x++)for(let y=x+1;y<ns.length;y++){
+   const k=key(ns[x],ns[y]);all.set(k,(all.get(k)||0)+1);
+   if(i<30)recent.set(k,(recent.get(k)||0)+1);
+  }
+ });
+ const linkFor=(n)=>anchors.filter(a=>a!==n).reduce((sum,a)=>sum+(all.get(key(n,a))||0),0);
+ const rows=[];
+ for(let a=1;a<=49;a++)for(let b=a+1;b<=49;b++){
+  const pair=all.get(key(a,b))||0;
+  const anchorLink=linkFor(a)+linkFor(b);
+  const recentPair=recent.get(key(a,b))||0;
+  rows.push({a,b,pair,anchorLink,recentPair});
+ }
+ const maxPair=Math.max(1,...rows.map(x=>x.pair));
+ const maxLink=Math.max(1,...rows.map(x=>x.anchorLink));
+ const maxRecent=Math.max(1,...rows.map(x=>x.recentPair));
+ rows.forEach(x=>x.score=100*(.5*x.pair/maxPair+.3*x.anchorLink/maxLink+.2*x.recentPair/maxRecent));
+ rows.sort((x,y)=>y.score-x.score||y.pair-x.pair||x.a-y.a||x.b-y.b);
+ const top=rows.slice(0,10);
+ $("pairresults").innerHTML='<p class="muted">最新参照期：'+latest.date+'（第'+latest.issue+'期）<br>当期六个正码：'+anchors.map(n=>String(n).padStart(2,"0")).join("、")+'</p><table><thead><tr><th>排名</th><th>二中二组合</th><th>历史评分</th><th>全年同期开出</th><th>近30期同期开出</th></tr></thead><tbody>'+top.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+String(p.a).padStart(2,"0")+' + '+String(p.b).padStart(2,"0")+'</td><td><b>'+p.score.toFixed(1)+'</b></td><td>'+p.pair+'期</td><td>'+p.recentPair+'期</td></tr>').join('')+'</tbody></table>';
  const dates=sample.map(d=>d.date).sort();
- $("paircoverage").textContent=sample.length?'统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期已载入记录。':'当前没有可用的2026年六正码记录，请先导入数据。';
+ $("paircoverage").textContent='统计范围：'+dates[0]+' 至 '+dates[dates.length-1]+'，共 '+sample.length+' 期；评分为样本内排序指标，未经独立样本验证，不可解释为命中率。';
 }
 $("makepairs").addEventListener("click",makePairs);
 makePairs();
