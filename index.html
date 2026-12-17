@@ -96,4 +96,45 @@ $("csvfile").addEventListener("change",async e=>{const file=e.target.files[0];if
 const parsed=lines.map(line=>{const a=line.split(","),v=ix.slice(2).map(i=>Number(a[i]));if(v.some(n=>!Number.isInteger(n)||n<1||n>49)||new Set(v).size!==7)throw Error("号码超出1–49或同一期号码重复");return{date:a[ix[0]],issue:a[ix[1]],main:v.slice(0,6),special:v[6]}});if(!parsed.length)throw Error("CSV没有数据");draws=parsed;localStorage.setItem("liuhe_zhuge_draws_v2",JSON.stringify(draws));render();$("importmsg").textContent=`导入成功：${draws.length}期`;}catch(err){$("importmsg").textContent="导入失败："+err.message}});
 $("resetbtn").addEventListener("click",()=>{draws=BUILTIN.slice();localStorage.removeItem("liuhe_zhuge_draws_v2");render();$("importmsg").textContent="已恢复内置历史样本"});
 render();
+
+// 自动同步澳门历史开奖：页面打开时立即检查，页面停留期间每3分钟检查一次。
+async function syncDraws(){
+ const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
+ try{
+  const year=new Date().getFullYear();
+  const urls=[year-1,year].map(y=>"https://history.macaumarksix.com/history/macaujc2/y/"+y);
+  const responses=await Promise.all(urls.map(u=>fetch(u,{cache:"no-store"})));
+  const payloads=await Promise.all(responses.map(r=>{if(!r.ok)throw Error("开奖数据源暂不可用");return r.json()}));
+  const incoming=[];
+  payloads.forEach(p=>{
+   const list=Array.isArray(p)?p:(p&&Array.isArray(p.data)?p.data:[]);
+   list.forEach(x=>{
+    const issue=String(x.expect||x.issue||"");
+    const raw=x.openCode||x.numbers||x.code||"";
+    const nums=Array.isArray(raw)?raw.map(Number):String(raw).split(/[,，\s]+/).filter(Boolean).map(Number);
+    const date=String(x.openTime||x.date||"").slice(0,10);
+    if(/^\d{7}$/.test(issue)&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&nums.length>=7&&nums.slice(0,7).every(n=>Number.isInteger(n)&&n>=1&&n<=49)&&new Set(nums.slice(0,7)).size===7){
+     incoming.push({date,issue,main:nums.slice(0,6),special:nums[6]});
+    }
+   });
+  });
+  if(!incoming.length)throw Error("数据源暂未返回有效开奖记录");
+  const byIssue=new Map();
+  [...draws,...incoming].forEach(d=>{if(d&&d.issue)byIssue.set(String(d.issue),d)});
+  const merged=[...byIssue.values()].sort((a,b)=>String(b.issue).localeCompare(String(a.issue)));
+  const changed=!draws.length||String(merged[0].issue)!==String(draws[0].issue)||merged.length!==draws.length;
+  draws=merged;
+  localStorage.setItem("liuhe_zhuge_draws_v2",JSON.stringify(draws));
+  if(changed){render();runPairs();}
+  const msg="同步检查完成 · 最新第"+draws[0].issue+"期";
+  statusEls.forEach(el=>el.textContent=msg);
+ }catch(err){
+  const msg="自动同步暂不可用 · 保留现有数据";
+  statusEls.forEach(el=>el.textContent=msg);
+  console.warn("开奖同步失败",err);
+ }
+}
+syncDraws();
+setInterval(()=>{if(!document.hidden)syncDraws()},180000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncDraws()});
 </script></body></html>
