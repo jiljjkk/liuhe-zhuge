@@ -43,7 +43,7 @@ $("latest").innerHTML=latest?`<div class="recordhead"><span>第 ${latest.issue} 
 $("topmain").innerHTML=mc.map((v,n)=>({n,v})).filter(x=>x.n).sort((a,b)=>b.v-a.v||a.n-b.n).slice(0,5).map(x=>`${ball(x.n)} <b>${x.v}次</b>`).join("　");
 $("recordlist").innerHTML=draws.slice(0,100).map(d=>`<div class="record"><div class="recordhead"><span>第 ${d.issue} 期</span><span>${d.date}</span></div>${d.main.map(n=>ball(n)).join("")}${ball(d.special,true)}</div>`).join("")+(draws.length>100?`<p class="muted">目前展示最近100期，共${draws.length}期。</p>`:"");
 function table(c){return `<table><thead><tr><th>号码</th><th>出现次数</th></tr></thead><tbody>${c.slice(1).map((v,i)=>`<tr><td>${String(i+1).padStart(2,"0")}</td><td>${v}</td></tr>`).join("")}</tbody></table>`}
-$("specialstats").innerHTML=table(sc);
+// 已移除旧版特码统计区；避免访问不存在的 specialstats 元素。
 const zodiacNames=["鼠","牛","虎","兔","龙","蛇","马","羊","猴","鸡","狗","猪"];
 const zodiacTotals=Object.fromEntries(zodiacNames.map(z=>[z,{main:0,special:0}]));
 draws.forEach(d=>{d.main.forEach(n=>zodiacTotals[zodiacForNumber(n,d.date)].main++);zodiacTotals[zodiacForNumber(d.special,d.date)].special++;});
