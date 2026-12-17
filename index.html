@@ -18,11 +18,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="stats">统计分析</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="stats">统计分析</button><button data-tab="special">特码分析</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="stats" class="hidden"><div class="panel"><h2>正码频次（1–49）</h2><div id="mainstats"></div></div><div class="panel"><h2>特码分析（1–49）</h2><div id="specialsummary" class="grid"></div><h2 style="margin-top:16px">特码冷热分布</h2><div id="specialhot"></div><h2 style="margin-top:16px">特码遗漏期数</h2><div id="specialomission"></div><h2 style="margin-top:16px">正码与特码对比</h2><div id="specialcompare"></div><h2 style="margin-top:16px">特码出现次数明细</h2><div id="specialstats"></div></div></section>
+<section id="stats" class="hidden"><div class="panel"><h2>正码频次（1–49）</h2><div id="mainstats"></div></div></section>
+<section id="special" class="hidden"><div class="panel"><h2>特码分析（1–49）</h2><div id="specialsummary" class="grid"></div><h2 style="margin-top:16px">特码冷热分布</h2><div id="specialhot"></div><h2 style="margin-top:16px">特码遗漏期数</h2><div id="specialomission"></div><h2 style="margin-top:16px">正码与特码对比</h2><div id="specialcompare"></div><h2 style="margin-top:16px">特码出现次数明细</h2><div id="specialstats"></div></div></section>
 <section id="import" class="hidden"><div class="panel"><h2>导入开奖数据</h2><p class="muted">可导入同格式 CSV。网页内置当前整理的历史样本；导入新文件会替换样本，并保存在本机浏览器。</p><input id="csvfile" type="file" accept=".csv,text/csv"><div class="toolbar"><button class="action primary" id="importbtn">选择并导入 CSV</button><button class="action" id="resetbtn">恢复内置数据</button></div><p id="importmsg" class="muted"></p></div></section>
 <section id="about" class="hidden"><div class="panel"><h2>使用说明</h2><p>本工具仅做历史数据整理、描述统计与频次展示，不预测开奖结果、不提供投注建议。历史频率不代表下一期概率。</p><div class="notice">当前内置数据来自用户提供的整理文件，记录未经独立官方核验。请以权威开奖来源为准。</div></div></section>
 </main>
