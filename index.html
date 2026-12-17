@@ -101,23 +101,27 @@ render();
 async function syncDraws(){
  const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
  try{
-  const year=new Date().getFullYear();
-  const urls=[year-1,year].map(y=>"https://history.macaumarksix.com/history/macaujc2/y/"+y);
-  const responses=await Promise.all(urls.map(u=>fetch(u,{cache:"no-store"})));
-  const payloads=await Promise.all(responses.map(r=>{if(!r.ok)throw Error("开奖数据源暂不可用");return r.json()}));
   const incoming=[];
-  payloads.forEach(p=>{
-   const list=Array.isArray(p)?p:(p&&Array.isArray(p.data)?p.data:[]);
-   list.forEach(x=>{
+  const addRows=(list)=>{
+   (Array.isArray(list)?list:[]).forEach(x=>{
     const issue=String(x.expect||x.issue||"");
-    const raw=x.openCode||x.numbers||x.code||"";
+    const raw=x.openCode||x.numbers||x.main||x.code||"";
     const nums=Array.isArray(raw)?raw.map(Number):String(raw).split(/[,，\s]+/).filter(Boolean).map(Number);
     const date=String(x.openTime||x.date||"").slice(0,10);
-    if(/^\d{7}$/.test(issue)&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&nums.length>=7&&nums.slice(0,7).every(n=>Number.isInteger(n)&&n>=1&&n<=49)&&new Set(nums.slice(0,7)).size===7){
-     incoming.push({date,issue,main:nums.slice(0,6),special:nums[6]});
+    if(/^\d{7}$/.test(issue)&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&nums.length>=6&&nums.slice(0,6).every(n=>Number.isInteger(n)&&n>=1&&n<=49)){
+     const special=Number(x.special||nums[6]);
+     if(Number.isInteger(special)&&special>=1&&special<=49&&new Set([...nums.slice(0,6),special]).size===7)incoming.push({date,issue,main:nums.slice(0,6),special});
     }
    });
-  });
+  };
+  try{
+   const local=await fetch("draws.json?ts="+Date.now(),{cache:"no-store"});
+   if(local.ok){const p=await local.json();addRows(p.draws||p.data||p);}
+  }catch(e){}
+  const year=new Date().getFullYear();
+  const urls=[year-1,year].map(y=>"https://history.macaumarksix.com/history/macaujc2/y/"+y);
+  const remote=await Promise.allSettled(urls.map(u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()})));
+  remote.forEach(result=>{if(result.status==="fulfilled"){const p=result.value;addRows(Array.isArray(p)?p:(p&&p.data)||[]);}});
   if(!incoming.length)throw Error("数据源暂未返回有效开奖记录");
   const byIssue=new Map();
   [...draws,...incoming].forEach(d=>{if(d&&d.issue)byIssue.set(String(d.issue),d)});
