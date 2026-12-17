@@ -22,7 +22,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="stats" class="hidden"><div class="panel"><h2>正码频次（1–49）</h2><div id="mainstats"></div></div><div class="panel"><h2>特码频次（1–49）</h2><div id="specialstats"></div></div></section>
+<section id="stats" class="hidden"><div class="panel"><h2>正码频次（1–49）</h2><div id="mainstats"></div></div><div class="panel"><h2>特码分析（1–49）</h2><div id="specialsummary" class="grid"></div><h2 style="margin-top:16px">特码冷热分布</h2><div id="specialhot"></div><h2 style="margin-top:16px">特码遗漏期数</h2><div id="specialomission"></div><h2 style="margin-top:16px">正码与特码对比</h2><div id="specialcompare"></div><h2 style="margin-top:16px">特码出现次数明细</h2><div id="specialstats"></div></div></section>
 <section id="import" class="hidden"><div class="panel"><h2>导入开奖数据</h2><p class="muted">可导入同格式 CSV。网页内置当前整理的历史样本；导入新文件会替换样本，并保存在本机浏览器。</p><input id="csvfile" type="file" accept=".csv,text/csv"><div class="toolbar"><button class="action primary" id="importbtn">选择并导入 CSV</button><button class="action" id="resetbtn">恢复内置数据</button></div><p id="importmsg" class="muted"></p></div></section>
 <section id="about" class="hidden"><div class="panel"><h2>使用说明</h2><p>本工具仅做历史数据整理、描述统计与频次展示，不预测开奖结果、不提供投注建议。历史频率不代表下一期概率。</p><div class="notice">当前内置数据来自用户提供的整理文件，记录未经独立官方核验。请以权威开奖来源为准。</div></div></section>
 </main>
@@ -38,7 +38,14 @@ $("latest").innerHTML=latest?`<div class="recordhead"><span>第 ${latest.issue} 
 $("topmain").innerHTML=mc.map((v,n)=>({n,v})).filter(x=>x.n).sort((a,b)=>b.v-a.v||a.n-b.n).slice(0,5).map(x=>`${ball(x.n)} <b>${x.v}次</b>`).join("　");
 $("recordlist").innerHTML=draws.slice(0,100).map(d=>`<div class="record"><div class="recordhead"><span>第 ${d.issue} 期</span><span>${d.date}</span></div>${d.main.map(n=>ball(n)).join("")}${ball(d.special,true)}</div>`).join("")+(draws.length>100?`<p class="muted">目前展示最近100期，共${draws.length}期。</p>`:"");
 function table(c){return `<table><thead><tr><th>号码</th><th>出现次数</th></tr></thead><tbody>${c.slice(1).map((v,i)=>`<tr><td>${String(i+1).padStart(2,"0")}</td><td>${v}</td></tr>`).join("")}</tbody></table>`}
-$("mainstats").innerHTML=table(mc);$("specialstats").innerHTML=table(sc)}
+$("mainstats").innerHTML=table(mc);$("specialstats").innerHTML=table(sc);
+const totalSpecial=draws.length, sortedSpecial=sc.slice(1).map((v,i)=>({n:i+1,v})).sort((a,b)=>b.v-a.v||a.n-b.n);
+const hot=sortedSpecial.slice(0,5), cold=sortedSpecial.slice(-5).reverse();
+$("specialsummary").innerHTML=`<div class="metric"><small>特码样本期数</small><strong>${totalSpecial}</strong></div><div class="metric"><small>最高出现次数</small><strong>${sortedSpecial[0]?.v||0} 次</strong></div><div class="metric"><small>最低出现次数</small><strong>${sortedSpecial[48]?.v||0} 次</strong></div><div class="metric"><small>号码范围</small><strong>01–49</strong></div>`;
+$("specialhot").innerHTML='<p class="muted">按当前样本出现次数排序，仅为历史描述。</p><div>'+hot.map(x=>`${ball(x.n,true)} <b>${x.v}次</b>`).join('　')+'</div><p class="muted">出现次数较少的五个号码：</p><div>'+cold.map(x=>`${ball(x.n,true)} <b>${x.v}次</b>`).join('　')+'</div>';
+$("specialomission").innerHTML='<table><thead><tr><th>号码</th><th>距最近一次出现</th></tr></thead><tbody>'+sc.slice(1).map((v,i)=>{const n=i+1,miss=draws.findIndex(d=>d.special===n);return '<tr><td>'+String(n).padStart(2,'0')+'</td><td>'+(miss<0?'样本内未出现':miss+'期')+'</td></tr>'}).join('')+'</tbody></table>';
+$("specialcompare").innerHTML='<table><thead><tr><th>号码</th><th>正码次数</th><th>特码次数</th></tr></thead><tbody>'+sc.slice(1).map((v,i)=>'<tr><td>'+String(i+1).padStart(2,'0')+'</td><td>'+mc[i+1]+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>;
+}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
 $("importbtn").addEventListener("click",()=>$("csvfile").click());
 $("csvfile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const t=await file.text(),lines=t.replace(/^\uFEFF/,"").trim().split(/\r?\n/),h=lines.shift().split(",").map(x=>x.trim()),keys=["draw_date","draw_id","n1","n2","n3","n4","n5","n6","special"],ix=keys.map(k=>h.indexOf(k));if(ix.some(i=>i<0))throw Error("CSV列名不正确");
