@@ -56,8 +56,8 @@ $("zodiacstats").innerHTML='<table><thead><tr><th>生肖</th><th>正码次数</t
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("hidden",s.id!==b.dataset.tab))}));
 function makePairs(){
- const sample=draws.filter(d=>d.date>="2026-01-01"&&d.date<="2026-12-17"&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).sort((a,b)=>b.date.localeCompare(a.date));
- if(!sample.length){$("pairresults").textContent="暂无可计算数据";$("pairresultsHome").textContent="暂无可计算数据";return;}
+ const sample=draws.filter(d=>d&&d.date>="2026-01-01"&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).sort((a,b)=>String(b.issue||b.date).localeCompare(String(a.issue||a.date)));
+ if(!sample.length)throw new Error("没有可用于计算的有效正码数据");
  const anchors=sample[0].main,all=new Map(),r30=new Map(),r60=new Map();
  const key=(a,b)=>Math.min(a,b)+"-"+Math.max(a,b);
  sample.forEach((d,i)=>{for(let x=0;x<6;x++)for(let y=x+1;y<6;y++){const k=key(d.main[x],d.main[y]);all.set(k,(all.get(k)||0)+1);if(i<30)r30.set(k,(r30.get(k)||0)+1);if(i<60)r60.set(k,(r60.get(k)||0)+1);}});
@@ -71,18 +71,19 @@ function makePairs(){
  const html='<table><thead><tr><th>号码组合</th><th>关联指数</th></tr></thead><tbody>'+rows.slice(0,10).map(x=>'<tr><td><b>'+fmt(x.a)+' + '+fmt(x.b)+'</b></td><td>'+x.score.toFixed(1)+'</td></tr>').join("")+'</tbody></table>';
  $("pairresults").innerHTML=html;
  $("pairresultsHome").innerHTML=html;
+ return {count:sample.length,latest:sample[0].issue||sample[0].date};
 }
 function runPairs(){
+ const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
+ statusEls.forEach(el=>el.textContent="正在重新计算…");
  try{
-  makePairs();
+  const result=makePairs();
   const stamp=new Date().toLocaleTimeString();
-  $("pairstatus").textContent="计算完成 · "+stamp;
-  $("pairstatusHome").textContent="计算完成 · "+stamp;
+  const msg="计算完成 · "+result.count+"期数据 · 最新第"+result.latest+"期 · "+stamp;
+  statusEls.forEach(el=>el.textContent=msg);
  }catch(err){
-  const msg="计算出错："+(err&&err.message?err.message:String(err));
-  $("pairstatus").textContent=msg;
-  $("pairstatusHome").textContent=msg;
-  console.error(err);
+  const msg="计算失败："+(err&&err.message?err.message:String(err));
+  statusEls.forEach(el=>el.textContent=msg);
  }
 }
 window.runPairs=runPairs;
