@@ -73,13 +73,14 @@ function makePairs(){
  $("pairresultsHome").innerHTML=html;
  return {count:sample.length,latest:sample[0].issue||sample[0].date};
 }
-function runPairs(){
+async function runPairs(){
  const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
- statusEls.forEach(el=>el.textContent="正在重新计算…");
+ statusEls.forEach(el=>el.textContent="正在获取最新开奖数据并重新分析…");
  try{
+  await syncDraws(false);
   const result=makePairs();
   const stamp=new Date().toLocaleTimeString();
-  const msg="计算完成 · "+result.count+"期数据 · 最新第"+result.latest+"期 · "+stamp;
+  const msg="分析完成 · "+result.count+"期数据 · 最新第"+result.latest+"期 · "+stamp;
   statusEls.forEach(el=>el.textContent=msg);
  }catch(err){
   const msg="计算失败："+(err&&err.message?err.message:String(err));
@@ -99,7 +100,7 @@ $("resetbtn").addEventListener("click",()=>{draws=BUILTIN.slice();localStorage.r
 render();
 
 // 自动同步澳门历史开奖：页面打开时立即检查，页面停留期间每3分钟检查一次。
-async function syncDraws(){
+async function syncDraws(recalculate=true){
  const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
  try{
   const incoming=[];
@@ -130,7 +131,7 @@ async function syncDraws(){
   const changed=!draws.length||String(merged[0].issue)!==String(draws[0].issue)||merged.length!==draws.length;
   draws=merged;
   localStorage.setItem("liuhe_zhuge_draws_v2",JSON.stringify(draws));
-  if(changed){render();runPairs();}
+  if(changed){render();if(recalculate)runPairs();}
   const msg="同步检查完成 · 最新第"+draws[0].issue+"期";
   statusEls.forEach(el=>el.textContent=msg);
  }catch(err){
