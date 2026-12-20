@@ -22,7 +22,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><button class="action primary" id="makepairsHome" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatusHome" aria-live="polite"></p><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
-<section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
+<section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><p class="muted">当前评分规则：最新六个正码关联50%</p><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
