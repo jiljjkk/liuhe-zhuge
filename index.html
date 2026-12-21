@@ -18,11 +18,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="codes25">深度分析25码</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><button class="action primary" id="makepairsHome" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatusHome" aria-live="polite"></p><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 <section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><p class="muted">当前评分规则：最新六个正码关联50%</p><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
+<section id="codes25" class="hidden"><div class="panel"><h2>深度分析25码</h2><button class="action primary" id="recalc25" type="button" onclick="run25()">重新计算25码</button><div id="results25" style="margin-top:14px"></div></div></section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
@@ -74,6 +75,31 @@ function makePairs(){
  $("pairresultsHome").innerHTML=html;
  return {count:sample.length,latest:sample[0].issue||sample[0].date};
 }
+
+function calculate25(){
+ const sample=draws.filter(d=>d&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).slice().sort((a,b)=>String(b.issue||b.date).localeCompare(String(a.issue||a.date)));
+ if(sample.length<30)throw new Error("有效历史正码数据不足30期");
+ const recent30=sample.slice(0,30),recent60=sample.slice(0,60),anchors=sample[0].main;
+ const freq=new Array(50).fill(0),f30=new Array(50).fill(0),f60=new Array(50).fill(0),link=new Array(50).fill(0);
+ sample.forEach(d=>d.main.forEach(n=>freq[n]++));
+ recent30.forEach(d=>d.main.forEach(n=>f30[n]++));
+ recent60.forEach(d=>d.main.forEach(n=>f60[n]++));
+ sample.slice(1).forEach(d=>d.main.forEach(n=>{if(!anchors.includes(n))link[n]+=d.main.filter(x=>anchors.includes(x)).length;}));
+ const max={freq:Math.max(1,...freq),f30:Math.max(1,...f30),f60:Math.max(1,...f60),link:Math.max(1,...link)};
+ const rows=[];
+ for(let n=1;n<=49;n++){const score=100*(.35*freq[n]/max.freq+.25*f60[n]/max.f60+.20*f30[n]/max.f30+.20*link[n]/max.link);rows.push({n,score});}
+ rows.sort((a,b)=>b.score-a.score||freq[b.n]-freq[a.n]||a.n-b.n);
+ const fmt=n=>String(n).padStart(2,"0");
+ $("results25").innerHTML='<table><thead><tr><th>号码</th><th>综合指数</th></tr></thead><tbody>'+rows.slice(0,25).map(x=>'<tr><td><b>'+fmt(x.n)+'</b></td><td>'+x.score.toFixed(1)+'</td></tr>').join("")+'</tbody></table>';
+}
+async function run25(){
+ const button=$("recalc25"),out=$("results25");
+ button.disabled=true;button.textContent="正在计算…";
+ try{await syncDraws(false);calculate25();}
+ catch(err){out.textContent="计算失败："+(err&&err.message?err.message:String(err));}
+ finally{button.disabled=false;button.textContent="重新计算25码";}
+}
+
 async function runPairs(){
  const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
  statusEls.forEach(el=>el.textContent="正在检查开奖数据源…");
