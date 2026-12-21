@@ -23,7 +23,11 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><button class="action primary" id="makepairsHome" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatusHome" aria-live="polite"></p><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 <section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><p class="muted">当前评分规则：最新六个正码关联50%</p><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
-<section id="codes25" class="hidden"><div class="panel"><h2>深度分析25码</h2><button class="action primary" id="recalc25" type="button" onclick="run25()">重新计算25码</button><div id="results25" style="margin-top:14px"></div></div></section>
+<section id="codes25" class="hidden">
+<div class="panel"><h2>25码最终筛选</h2><p class="muted">综合历史特别号频次、近30/60期表现、正码频次及与上一期正码的历史关联。指数为样本排序分，不是中奖概率。</p><button class="action primary" id="recalc25" type="button" onclick="run25()">刷新分析</button><p class="muted" id="status25" aria-live="polite"></p><div id="results25" style="margin-top:14px"></div></div>
+<div class="panel"><h2>8码精选</h2><div id="results8"></div></div>
+<div class="panel"><h2>历史逐期回测</h2><div id="metrics25"></div><p class="muted">按时间顺序逐期模拟：每一期只使用该期之前的数据，至少累积60期后才开始测试；命中指当期特别号落入所选号码。历史命中率不代表未来命中率。</p><div id="history25"></div></div>
+</section>
 
 <section id="zodiac" class="hidden"><div class="panel"><h2>十二生肖历史统计</h2><p class="muted">按每一期开奖日期对应的生肖号码表汇总历史正码与特码次数；仅描述已载入样本，不代表未来概率。</p><div id="zodiacstats"></div></div></section>
 
@@ -76,30 +80,53 @@ function makePairs(){
  return {count:sample.length,latest:sample[0].issue||sample[0].date};
 }
 
-function calculate25(){
- const sample=draws.filter(d=>d&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).slice().sort((a,b)=>String(b.issue||b.date).localeCompare(String(a.issue||a.date)));
- if(sample.length<30)throw new Error("有效历史正码数据不足30期");
- const recent30=sample.slice(0,30),recent60=sample.slice(0,60),anchors=sample[0].main;
- const freq=new Array(50).fill(0),f30=new Array(50).fill(0),f60=new Array(50).fill(0),link=new Array(50).fill(0);
- sample.forEach(d=>d.main.forEach(n=>freq[n]++));
- recent30.forEach(d=>d.main.forEach(n=>f30[n]++));
- recent60.forEach(d=>d.main.forEach(n=>f60[n]++));
- sample.slice(1).forEach(d=>d.main.forEach(n=>{if(!anchors.includes(n))link[n]+=d.main.filter(x=>anchors.includes(x)).length;}));
- const max={freq:Math.max(1,...freq),f30:Math.max(1,...f30),f60:Math.max(1,...f60),link:Math.max(1,...link)};
+function rank25(train,anchor){
+ const special=new Array(50).fill(0),s30=new Array(50).fill(0),s60=new Array(50).fill(0),main=new Array(50).fill(0),link=new Array(50).fill(0);
+ train.forEach((d,i)=>{
+  const n=Number(d.special);
+  if(Number.isInteger(n)&&n>=1&&n<=49){special[n]++;if(i>=train.length-30)s30[n]++;if(i>=train.length-60)s60[n]++;}
+  (d.main||[]).forEach(x=>{if(Number.isInteger(x)&&x>=1&&x<=49)main[x]++;});
+  if(i>=Math.max(0,train.length-120)&&Number.isInteger(n)&&n>=1&&n<=49&&Array.isArray(anchor))link[n]+=(d.main||[]).filter(x=>anchor.includes(x)).length;
+ });
+ const mx=x=>Math.max(1,...x);
+ const maxima={special:mx(special),s30:mx(s30),s60:mx(s60),main:mx(main),link:mx(link)};
  const rows=[];
- for(let n=1;n<=49;n++){const score=100*(.35*freq[n]/max.freq+.25*f60[n]/max.f60+.20*f30[n]/max.f30+.20*link[n]/max.link);rows.push({n,score});}
- rows.sort((a,b)=>b.score-a.score||freq[b.n]-freq[a.n]||a.n-b.n);
+ for(let n=1;n<=49;n++){
+  const score=100*(.40*special[n]/maxima.special+.20*s60[n]/maxima.s60+.15*s30[n]/maxima.s30+.15*main[n]/maxima.main+.10*link[n]/maxima.link);
+  rows.push({n,score});
+ }
+ rows.sort((x,y)=>y.score-x.score||special[y.n]-special[x.n]||x.n-y.n);
+ return rows;
+}
+function calculate25(){
+ const valid=draws.filter(d=>d&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)&&Number.isInteger(Number(d.special))&&Number(d.special)>=1&&Number(d.special)<=49);
+ const desc=valid.slice().sort((a,b)=>String(b.issue||b.date).localeCompare(String(a.issue||a.date)));
+ if(desc.length<61)throw new Error("有效历史数据不足61期，暂不能进行至少60期训练后的回测");
+ const current=rank25(desc.slice().reverse(),desc[0].main);
  const fmt=n=>String(n).padStart(2,"0");
- $("results25").innerHTML='<table><thead><tr><th>号码</th><th>综合指数</th></tr></thead><tbody>'+rows.slice(0,25).map(x=>'<tr><td><b>'+fmt(x.n)+'</b></td><td>'+x.score.toFixed(1)+'</td></tr>').join("")+'</tbody></table>';
+ const top25=current.slice(0,25),top8=current.slice(0,8);
+ $("results25").innerHTML='<div class="muted">样本 '+desc.length+' 期 · 最新已载入第 '+(desc[0].issue||desc[0].date)+' 期 · 下期候选排序</div><div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">'+top25.map((x,i)=>'<span style="background:#172b27;border:1px solid #286b57;border-radius:8px;padding:8px 10px"><b>'+fmt(x.n)+'</b> <small>'+x.score.toFixed(1)+'</small></span>').join("")+'</div>';
+ $("results8").innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px">'+top8.map((x,i)=>'<span style="background:#263128;border:1px solid #d8b66a;border-radius:50%;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:700">'+fmt(x.n)+'</span>').join("")+'</div><p class="muted">从同一综合排序中取前8位；指数不是概率。</p>';
+ const chrono=desc.slice().reverse(),tests=[];
+ for(let i=60;i<chrono.length;i++){
+  const train=chrono.slice(0,i),target=chrono[i],anchor=chrono[i-1].main;
+  const ranked=rank25(train,anchor),set25=new Set(ranked.slice(0,25).map(x=>x.n)),set8=new Set(ranked.slice(0,8).map(x=>x.n));
+  const sp=Number(target.special);
+  tests.push({issue:target.issue||target.date,date:target.date,special:sp,hit25:set25.has(sp),hit8:set8.has(sp)});
+ }
+ if(!tests.length)throw new Error("可用回测期数不足");
+ const h25=tests.filter(x=>x.hit25).length,h8=tests.filter(x=>x.hit8).length;
+ $("metrics25").innerHTML='<div class="grid"><div class="metric"><small>有效回测期数</small><strong>'+tests.length+'</strong></div><div class="metric"><small>25码特别号命中率</small><strong>'+((h25/tests.length)*100).toFixed(1)+'%</strong></div><div class="metric"><small>8码特别号命中率</small><strong>'+((h8/tests.length)*100).toFixed(1)+'%</strong></div><div class="metric"><small>训练起点</small><strong style="font-size:14px">'+tests[0].date+'</strong></div></div>';
+ $("history25").innerHTML='<table><thead><tr><th>期数</th><th>日期</th><th>特别号</th><th>25码</th><th>8码</th></tr></thead><tbody>'+tests.slice().reverse().slice(0,20).map(x=>'<tr><td>'+x.issue+'</td><td>'+x.date+'</td><td>'+fmt(x.special)+'</td><td>'+(x.hit25?'✓ 命中':'未中')+'</td><td>'+(x.hit8?'✓ 命中':'未中')+'</td></tr>').join("")+'</tbody></table>';
+ $("status25").textContent="分析完成 · 综合评分按特别号历史数据排序；回测严格按时间顺序进行。";
 }
 async function run25(){
- const button=$("recalc25"),out=$("results25");
- button.disabled=true;button.textContent="正在计算…";
+ const button=$("recalc25"),out=$("status25");
+ button.disabled=true;button.textContent="正在分析…";
  try{await syncDraws(false);calculate25();}
- catch(err){out.textContent="计算失败："+(err&&err.message?err.message:String(err));}
- finally{button.disabled=false;button.textContent="重新计算25码";}
+ catch(err){out.textContent="分析失败："+(err&&err.message?err.message:String(err));}
+ finally{button.disabled=false;button.textContent="刷新分析";}
 }
-
 async function runPairs(){
  const statusEls=[$("pairstatus"),$("pairstatusHome")].filter(Boolean);
  statusEls.forEach(el=>el.textContent="正在检查开奖数据源…");
