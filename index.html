@@ -24,7 +24,7 @@ input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-r
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 <section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><p class="muted">当前评分规则：最新六个正码关联50%</p><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
 <section id="codes25" class="hidden">
-<div class="panel"><h2>25码最终筛选</h2><p class="muted">综合历史特别号频次、近30/60期表现、正码频次及与上一期正码的历史关联。指数为样本排序分，不是中奖概率。</p><button class="action primary" id="recalc25" type="button" onclick="run25()">刷新分析</button><p class="muted" id="status25" aria-live="polite"></p><div id="results25" style="margin-top:14px"></div></div>
+<div class="panel"><h2>25码最终筛选</h2><p class="muted">综合历史特别号频次、近30/60期表现、正码频次及与上一期正码的历史关联。指数为样本排序分，不是中奖概率。</p><button class="action primary" id="recalc25" type="button" onclick="run25()">刷新分析</button><p class="muted" id="status25" aria-live="polite"></p><div id="modelvotes25"></div><div id="results25" style="margin-top:14px"></div></div>
 <div class="panel"><h2>8码精选</h2><div id="results8"></div></div>
 <div class="panel"><h2>历史逐期回测</h2><div id="metrics25"></div><p class="muted">按时间顺序逐期模拟：每一期只使用该期之前的数据，至少累积60期后才开始测试；命中指当期特别号落入所选号码。历史命中率不代表未来命中率。</p><div id="history25"></div></div>
 </section>
@@ -81,21 +81,43 @@ function makePairs(){
 }
 
 function rank25(train,anchor){
- const special=new Array(50).fill(0),s30=new Array(50).fill(0),s60=new Array(50).fill(0),main=new Array(50).fill(0),link=new Array(50).fill(0);
+ const freq=Array.from({length:50},()=>[]),mainFreq=new Array(50).fill(0),link=new Array(50).fill(0);
  train.forEach((d,i)=>{
-  const n=Number(d.special);
-  if(Number.isInteger(n)&&n>=1&&n<=49){special[n]++;if(i>=train.length-30)s30[n]++;if(i>=train.length-60)s60[n]++;}
-  (d.main||[]).forEach(x=>{if(Number.isInteger(x)&&x>=1&&x<=49)main[x]++;});
-  if(i>=Math.max(0,train.length-120)&&Number.isInteger(n)&&n>=1&&n<=49&&Array.isArray(anchor))link[n]+=(d.main||[]).filter(x=>anchor.includes(x)).length;
+  const sp=Number(d.special);
+  if(Number.isInteger(sp)&&sp>=1&&sp<=49)freq[sp].push(i);
+  (d.main||[]).forEach(n=>{if(Number.isInteger(n)&&n>=1&&n<=49)mainFreq[n]++;});
+  if(Number.isInteger(sp)&&sp>=1&&sp<=49&&Array.isArray(anchor))link[sp]+=(d.main||[]).filter(n=>anchor.includes(n)).length;
  });
- const mx=x=>Math.max(1,...x);
- const maxima={special:mx(special),s30:mx(s30),s60:mx(s60),main:mx(main),link:mx(link)};
+ const total=train.length,counts=new Array(50).fill(0),recent30=new Array(50).fill(0),recent60=new Array(50).fill(0),decay=new Array(50).fill(0),gapScore=new Array(50).fill(0);
+ for(let n=1;n<=49;n++){
+  counts[n]=freq[n].length;
+  freq[n].forEach(i=>{const age=total-1-i;if(age<30)recent30[n]++;if(age<60)recent60[n]++;decay[n]+=Math.exp(-age/45);});
+  const last=freq[n].length?freq[n][freq[n].length-1]:-1;
+  const omission=last<0?total:total-1-last;
+  const gaps=freq[n].slice(1).map((v,j)=>v-freq[n][j]);
+  const avg=gaps.length?gaps.reduce((x,y)=>x+y,0)/gaps.length:total/Math.max(1,counts[n]);
+  // 遗漏/间隔仅作历史形态描述，不表示号码“该出”。
+  gapScore[n]=1/(1+Math.abs(omission-avg)/Math.max(1,avg));
+ }
+ const models=[
+  {name:"长期特别号频次",v:counts},
+  {name:"近30/60期趋势",v:counts.map((_,n)=>.65*recent30[n]+.35*recent60[n])},
+  {name:"时间衰减模型",v:decay},
+  {name:"历史间隔形态",v:gapScore},
+  {name:"与上一期正码关联",v:link.map((v,n)=>v+.15*mainFreq[n]/Math.max(1,total))}
+ ];
+ const rankMaps=models.map(m=>{
+  const sorted=Array.from({length:49},(_,i)=>i+1).sort((x,y)=>m.v[y]-m.v[x]||x-y);
+  const ranks=new Array(50).fill(49);sorted.forEach((n,i)=>ranks[n]=i);
+  return ranks;
+ });
  const rows=[];
  for(let n=1;n<=49;n++){
-  const score=100*(.40*special[n]/maxima.special+.20*s60[n]/maxima.s60+.15*s30[n]/maxima.s30+.15*main[n]/maxima.main+.10*link[n]/maxima.link);
-  rows.push({n,score});
+  const points=rankMaps.reduce((sum,r)=>sum+(49-r[n])/48,0)/5*100;
+  const votes=rankMaps.filter(r=>r[n]<25).length;
+  rows.push({n,score:points,votes,modelRanks:rankMaps.map(r=>r[n]+1)});
  }
- rows.sort((x,y)=>y.score-x.score||special[y.n]-special[x.n]||x.n-y.n);
+ rows.sort((x,y)=>y.score-x.score||y.votes-x.votes||x.n-y.n);
  return rows;
 }
 function calculate25(){
@@ -118,7 +140,8 @@ function calculate25(){
  const h25=tests.filter(x=>x.hit25).length,h8=tests.filter(x=>x.hit8).length;
  $("metrics25").innerHTML='<div class="grid"><div class="metric"><small>有效回测期数</small><strong>'+tests.length+'</strong></div><div class="metric"><small>25码特别号命中率</small><strong>'+((h25/tests.length)*100).toFixed(1)+'%</strong></div><div class="metric"><small>8码特别号命中率</small><strong>'+((h8/tests.length)*100).toFixed(1)+'%</strong></div><div class="metric"><small>训练起点</small><strong style="font-size:14px">'+tests[0].date+'</strong></div></div>';
  $("history25").innerHTML='<table><thead><tr><th>期数</th><th>日期</th><th>特别号</th><th>25码</th><th>8码</th></tr></thead><tbody>'+tests.slice().reverse().slice(0,20).map(x=>'<tr><td>'+x.issue+'</td><td>'+x.date+'</td><td>'+fmt(x.special)+'</td><td>'+(x.hit25?'✓ 命中':'未中')+'</td><td>'+(x.hit8?'✓ 命中':'未中')+'</td></tr>').join("")+'</tbody></table>';
- $("status25").textContent="分析完成 · 综合评分按特别号历史数据排序；回测严格按时间顺序进行。";
+ $("status25").textContent="五路模型已完成投票 · 长期频次、近期趋势、时间衰减、历史间隔、正码关联；综合指数不是中奖概率。";
+ $("modelvotes25").innerHTML="<p class=\"muted\">五路模型投票：长期频次、近期趋势、时间衰减、历史间隔形态、上一期正码关联。以下综合指数为五路排名投票结果，不是概率。</p>";
 }
 async function run25(){
  const button=$("recalc25"),out=$("status25");
