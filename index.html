@@ -152,6 +152,7 @@ $("csvfile").addEventListener("change",async e=>{const file=e.target.files[0];if
 const parsed=lines.map(line=>{const a=line.split(","),v=ix.slice(2).map(i=>Number(a[i]));if(v.some(n=>!Number.isInteger(n)||n<1||n>49)||new Set(v).size!==7)throw Error("号码超出1–49或同一期号码重复");return{date:a[ix[0]],issue:a[ix[1]],main:v.slice(0,6),special:v[6]}});if(!parsed.length)throw Error("CSV没有数据");draws=parsed;localStorage.setItem("liuhe_zhuge_draws_v2",JSON.stringify(draws));render();$("importmsg").textContent=`导入成功：${draws.length}期`;}catch(err){$("importmsg").textContent="导入失败："+err.message}});
 $("resetbtn").addEventListener("click",()=>{draws=BUILTIN.slice();localStorage.removeItem("liuhe_zhuge_draws_v2");render();$("importmsg").textContent="已恢复内置历史样本"});
 render();
+try{calculate25();}catch(e){$("status25").textContent="等待数据加载后刷新分析："+(e&&e.message?e.message:String(e));}
 
 // 自动同步澳门历史开奖：页面打开时立即检查，页面停留期间每3分钟检查一次。
 async function syncDraws(recalculate=true){
