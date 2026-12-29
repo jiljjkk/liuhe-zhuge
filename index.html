@@ -124,15 +124,15 @@ function calculateTriples(){
  const desc=draws.filter(d=>d&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).slice().sort((a,b)=>String(a.issue||a.date).localeCompare(String(b.issue||b.date)));
  if(desc.length<61)throw new Error("有效正码历史不足61期，暂不能回测");
  const current=rankTriples(desc,desc[desc.length-1].main),fmt=n=>String(n).padStart(2,"0");
- $("tripleResults").innerHTML='<p class="muted">有效样本 '+desc.length+' 期 · 最新一期 '+(desc[desc.length-1].issue||desc[desc.length-1].date)+' · 展示综合排名前20组</p><table><thead><tr><th>三号码组合</th><th>综合指数</th><th>历史同开</th><th>近60期</th><th>近30期</th><th>模型支持</th></tr></thead><tbody>'+current.slice(0,20).map(x=>'<tr><td><b>'+fmt(x.a)+' + '+fmt(x.b)+' + '+fmt(x.c)+'</b></td><td>'+x.score.toFixed(1)+'</td><td>'+x.count+'</td><td>'+x.r60+'</td><td>'+x.r30+'</td><td>'+x.votes+'/5</td></tr>').join("")+'</tbody></table>';
+ $("tripleResults").innerHTML='<p class="muted">有效样本 '+desc.length+' 期 · 最新一期 '+(desc[desc.length-1].issue||desc[desc.length-1].date)+' · 展示综合排名前5组</p><table><thead><tr><th>三号码组合</th><th>综合指数</th><th>历史同开</th><th>近60期</th><th>近30期</th><th>模型支持</th></tr></thead><tbody>'+current.slice(0,5).map(x=>'<tr><td><b>'+fmt(x.a)+' + '+fmt(x.b)+' + '+fmt(x.c)+'</b></td><td>'+x.score.toFixed(1)+'</td><td>'+x.count+'</td><td>'+x.r60+'</td><td>'+x.r30+'</td><td>'+x.votes+'/5</td></tr>').join("")+'</tbody></table>';
  const tests=[],start=Math.max(60,desc.length-30);
  for(let i=start;i<desc.length;i++){
-  const ranked=rankTriples(desc.slice(0,i),desc[i-1].main),chosen=ranked.slice(0,10),actual=new Set(desc[i].main);
+  const ranked=rankTriples(desc.slice(0,i),desc[i-1].main),chosen=ranked.slice(0,5),actual=new Set(desc[i].main);
   const hits=chosen.filter(x=>actual.has(x.a)&&actual.has(x.b)&&actual.has(x.c));
   tests.push({issue:desc[i].issue||desc[i].date,date:desc[i].date,hits:hits.length,top:chosen.slice(0,3).map(x=>fmt(x.a)+"-"+fmt(x.b)+"-"+fmt(x.c)).join(", ")});
  }
  const totalHits=tests.reduce((sum,x)=>sum+x.hits,0);
- $("tripleMetrics").innerHTML='<div class="grid"><div class="metric"><small>回测期数</small><strong>'+tests.length+'</strong></div><div class="metric"><small>每期测试组合</small><strong>10组</strong></div><div class="metric"><small>三中三组合命中次数</small><strong>'+totalHits+'</strong></div></div>';
+ $("tripleMetrics").innerHTML='<div class="grid"><div class="metric"><small>回测期数</small><strong>'+tests.length+'</strong></div><div class="metric"><small>每期测试组合</small><strong>5组</strong></div><div class="metric"><small>三中三组合命中次数</small><strong>'+totalHits+'</strong></div></div>';
  $("tripleHistory").innerHTML='<table><thead><tr><th>期数</th><th>日期</th><th>前10组命中数</th><th>前三组</th></tr></thead><tbody>'+tests.slice().reverse().map(x=>'<tr><td>'+x.issue+'</td><td>'+x.date+'</td><td>'+x.hits+'</td><td>'+x.top+'</td></tr>').join("")+'</tbody></table>';
  $("tripleStatus").textContent="五路模型计算完成 · 综合指数为历史排名分，不是中奖概率。";
 }
