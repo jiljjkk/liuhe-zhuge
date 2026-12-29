@@ -18,11 +18,15 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px 5px;b
 input[type=file]{max-width:100%;color:var(--muted)}.notice{padding:11px;border-radius:9px;background:#292317;color:#d9c18b;font-size:13px;line-height:1.6}
 </style></head><body>
 <header><h1>诸 · 六合诸葛</h1><p>独立历史数据分析台 · iPhone 轻量网页</p></header>
-<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="codes25">深度分析25码</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
+<nav><button class="active" data-tab="overview">总览</button><button data-tab="records">开奖记录</button><button data-tab="zodiac">生肖分析</button><button data-tab="pairs">二中二组合</button><button data-tab="codes25">深度分析25码</button><button data-tab="triples">复式3中三</button><button data-tab="import">导入数据</button><button data-tab="about">说明</button></nav>
 <main>
 <section id="overview"><div class="panel"><h2>数据概况</h2><div class="grid" id="metrics"></div></div><div class="panel"><h2>最近一期记录</h2><div id="latest"></div></div><div class="panel"><h2>二中二历史关联评分 · 前十组</h2><p class="muted">根据最新一期六个正码及2026年历史数据计算；评分不是中奖概率。</p><button class="action primary" id="makepairsHome" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatusHome" aria-live="polite"></p><div id="pairresultsHome"></div></div><div class="panel"><h2>正码历史频次 · 前五位</h2><div id="topmain"></div><p class="muted">频次只描述已载入样本，不代表下一期更容易出现。</p></div></section>
 <section id="records" class="hidden"><div class="panel"><h2>开奖记录</h2><div id="recordlist"></div></div></section>
 <section id="pairs" class="hidden"><div class="panel"><h2>二中二组合</h2><p class="muted">当前评分规则：最新六个正码关联50%</p><button class="action primary" id="makepairs" type="button" onclick="runPairs()">重新计算10组</button><p class="muted" id="pairstatus" aria-live="polite"></p><div id="pairresults" style="margin-top:14px"></div></div></section>
+<section id="triples" class="hidden">
+<div class="panel"><h2>复式3中三 · 五路模型综合排名</h2><p class="muted">基于每期六个正码的三号码同期开出历史统计，采用长期共现、近30/60期趋势、时间衰减、历史间隔、与最新六正码关联五路排名投票。</p><button class="action primary" id="recalcTriples" type="button" onclick="runTriples()">重新计算三中三</button><p class="muted" id="tripleStatus" aria-live="polite"></p><div id="tripleResults" style="margin-top:14px"></div></div>
+<div class="panel"><h2>历史逐期回测</h2><div id="tripleMetrics"></div><p class="muted">最近最多30期滚动回测；每期只使用该期之前的记录，命中定义为推荐组合的三个号码同时出现在当期六个正码中。指数和回测不代表未来概率。</p><div id="tripleHistory"></div></div>
+</section>
 <section id="codes25" class="hidden">
 <div class="panel"><h2>25码最终筛选</h2><p class="muted">综合历史特别号频次、近30/60期表现、正码频次及与上一期正码的历史关联。指数为样本排序分，不是中奖概率。</p><button class="action primary" id="recalc25" type="button" onclick="run25()">刷新分析</button><p class="muted" id="status25" aria-live="polite"></p><div id="modelvotes25"></div><div id="results25" style="margin-top:14px"></div></div>
 <div class="panel"><h2>8码精选</h2><div id="results8"></div></div>
@@ -80,6 +84,64 @@ function makePairs(){
  return {count:sample.length,latest:sample[0].issue||sample[0].date};
 }
 
+function rankTriples(train,anchor){
+ const stats=new Map(), total=train.length;
+ const key=(a,b,c)=>a+"-"+b+"-"+c;
+ train.forEach((d,i)=>{
+  const nums=(d.main||[]).slice().sort((x,y)=>x-y);
+  for(let x=0;x<nums.length;x++)for(let y=x+1;y<nums.length;y++)for(let z=y+1;z<nums.length;z++){
+   const k=key(nums[x],nums[y],nums[z]);
+   let v=stats.get(k);if(!v){v={count:0,r30:0,r60:0,decay:0,last:-1,intervals:[]};stats.set(k,v);}
+   v.count++;const age=total-1-i;if(age<30)v.r30++;if(age<60)v.r60++;v.decay+=Math.exp(-age/45);
+   if(v.last>=0)v.intervals.push(i-v.last);v.last=i;
+  }
+ });
+ const rows=[];
+ for(let a=1;a<=49;a++)for(let b=a+1;b<=49;b++)for(let c=b+1;c<=49;c++){
+  const k=key(a,b,c),v=stats.get(k)||{count:0,r30:0,r60:0,decay:0,last:-1,intervals:[]};
+  const gap=v.last<0?total:total-1-v.last,avg=v.intervals.length?v.intervals.reduce((p,q)=>p+q,0)/v.intervals.length:total/Math.max(1,v.count);
+  const gapShape=1/(1+Math.abs(gap-avg)/Math.max(1,avg));
+  const linked=anchor&&anchor.length?anchor.reduce((sum,n)=>sum+(n===a||n===b||n===c?0:0),0):0;
+  const anchorHits=[a,b,c].filter(n=>anchor&&anchor.includes(n)).length;
+  rows.push({a,b,c,key:k,count:v.count,r30:v.r30,r60:v.r60,decay:v.decay,gapShape,linked:anchorHits});
+ }
+ const metrics=[
+  rows.map(x=>x.count),
+  rows.map(x=>.65*x.r30+.35*x.r60),
+  rows.map(x=>x.decay),
+  rows.map(x=>x.gapShape),
+  rows.map(x=>x.linked)
+ ];
+ const rankMaps=metrics.map(values=>{
+  const order=rows.map((x,i)=>i).sort((i,j)=>values[j]-values[i]||rows[i].a-rows[j].a||rows[i].b-rows[j].b||rows[i].c-rows[j].c);
+  const ranks=new Array(rows.length);order.forEach((idx,r)=>ranks[idx]=r);return ranks;
+ });
+ rows.forEach((x,i)=>{x.score=rankMaps.reduce((sum,r)=>sum+(rows.length-r[i])/rows.length,0)/5*100;x.votes=rankMaps.filter(r=>r[i]<rows.length*.1).length;});
+ rows.sort((x,y)=>y.score-x.score||y.count-x.count||x.a-y.a||x.b-y.b||x.c-y.c);
+ return rows;
+}
+function calculateTriples(){
+ const desc=draws.filter(d=>d&&Array.isArray(d.main)&&d.main.length===6&&d.main.every(n=>Number.isInteger(n)&&n>=1&&n<=49)).slice().sort((a,b)=>String(a.issue||a.date).localeCompare(String(b.issue||b.date)));
+ if(desc.length<61)throw new Error("有效正码历史不足61期，暂不能回测");
+ const current=rankTriples(desc,desc[desc.length-1].main),fmt=n=>String(n).padStart(2,"0");
+ $("tripleResults").innerHTML='<p class="muted">有效样本 '+desc.length+' 期 · 最新一期 '+(desc[desc.length-1].issue||desc[desc.length-1].date)+' · 展示综合排名前20组</p><table><thead><tr><th>三号码组合</th><th>综合指数</th><th>历史同开</th><th>近60期</th><th>近30期</th><th>模型支持</th></tr></thead><tbody>'+current.slice(0,20).map(x=>'<tr><td><b>'+fmt(x.a)+' + '+fmt(x.b)+' + '+fmt(x.c)+'</b></td><td>'+x.score.toFixed(1)+'</td><td>'+x.count+'</td><td>'+x.r60+'</td><td>'+x.r30+'</td><td>'+x.votes+'/5</td></tr>').join("")+'</tbody></table>';
+ const tests=[],start=Math.max(60,desc.length-30);
+ for(let i=start;i<desc.length;i++){
+  const ranked=rankTriples(desc.slice(0,i),desc[i-1].main),chosen=ranked.slice(0,10),actual=new Set(desc[i].main);
+  const hits=chosen.filter(x=>actual.has(x.a)&&actual.has(x.b)&&actual.has(x.c));
+  tests.push({issue:desc[i].issue||desc[i].date,date:desc[i].date,hits:hits.length,top:chosen.slice(0,3).map(x=>fmt(x.a)+"-"+fmt(x.b)+"-"+fmt(x.c)).join(", ")});
+ }
+ const totalHits=tests.reduce((sum,x)=>sum+x.hits,0);
+ $("tripleMetrics").innerHTML='<div class="grid"><div class="metric"><small>回测期数</small><strong>'+tests.length+'</strong></div><div class="metric"><small>每期测试组合</small><strong>10组</strong></div><div class="metric"><small>三中三组合命中次数</small><strong>'+totalHits+'</strong></div></div>';
+ $("tripleHistory").innerHTML='<table><thead><tr><th>期数</th><th>日期</th><th>前10组命中数</th><th>前三组</th></tr></thead><tbody>'+tests.slice().reverse().map(x=>'<tr><td>'+x.issue+'</td><td>'+x.date+'</td><td>'+x.hits+'</td><td>'+x.top+'</td></tr>').join("")+'</tbody></table>';
+ $("tripleStatus").textContent="五路模型计算完成 · 综合指数为历史排名分，不是中奖概率。";
+}
+async function runTriples(){
+ const button=$("recalcTriples"),status=$("tripleStatus");button.disabled=true;button.textContent="正在计算…";
+ try{await syncDraws(false);calculateTriples();}
+ catch(err){status.textContent="计算失败："+(err&&err.message?err.message:String(err));}
+ finally{button.disabled=false;button.textContent="重新计算三中三";}
+}
 function rank25(train,anchor){
  const freq=Array.from({length:50},()=>[]),mainFreq=new Array(50).fill(0),link=new Array(50).fill(0);
  train.forEach((d,i)=>{
